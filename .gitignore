@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+data/*.db
+data/*.db-*
+data/vault/
+data/quarantine/
+data/settings.json

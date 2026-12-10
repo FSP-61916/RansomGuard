@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RansomGuard</title>
+<style>
+:root{
+  --bg:#060913; --card:rgba(18,24,43,.72); --line:rgba(130,150,220,.16); --text:#e8ecff; --muted:#8b95b8; --dim:#5b6488;
+  --teal:#2dd4bf; --cyan:#38bdf8; --violet:#818cf8; --amber:#fbbf24; --red:#fb4f6b;
+  --accent:var(--teal); --speed:6s;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,"SF Mono",Menlo,monospace; --ui:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+}
+body.st-elevated{--accent:var(--amber);--speed:3.2s}
+body.st-high{--accent:#ff8a4c;--speed:2s}
+body.st-critical{--accent:var(--red);--speed:1.1s}
+body.st-off{--accent:var(--dim);--speed:14s}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--text);font:14px/1.5 var(--ui);overflow-x:hidden}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+/* drifting background */
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden}
+.bg i{position:absolute;width:55vmax;height:55vmax;border-radius:50%;filter:blur(90px);opacity:.28;animation:drift 26s ease-in-out infinite alternate;transition:background 1.2s}
+.bg i:nth-child(1){left:-15vmax;top:-20vmax;background:var(--accent)}
+.bg i:nth-child(2){right:-20vmax;bottom:-25vmax;background:#4f46e5;animation-duration:34s;opacity:.22}
+.bg:after{content:"";position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:56px 56px;opacity:.25;mask-image:radial-gradient(ellipse at 50% 30%,#000 10%,transparent 75%)}
+@keyframes drift{to{transform:translate(8vmax,6vmax) scale(1.15)}}
+/* top bar */
+header{display:flex;align-items:center;gap:18px;padding:16px 28px;position:sticky;top:0;z-index:5;backdrop-filter:blur(14px);background:rgba(6,9,19,.6);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:12px;font-weight:700;font-size:18px;letter-spacing:.2px}
+.logo svg{width:34px;height:34px;filter:drop-shadow(0 0 10px var(--accent))}
+.logo small{display:block;font-weight:400;font-size:11px;color:var(--muted);letter-spacing:.3px}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:5px 14px;border-radius:99px;border:1px solid var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);font-weight:600;font-size:12.5px;transition:all .5s}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 1.6s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 70%,transparent)}100%{box-shadow:0 0 0 10px transparent}}
+.grow{flex:1}
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:10px;padding:7px 16px;cursor:pointer;transition:transform .15s,background .2s,border-color .2s,box-shadow .2s}
+.btn:hover:not(:disabled){transform:translateY(-1px);background:rgba(255,255,255,.09);border-color:var(--cyan);box-shadow:0 6px 20px -8px var(--cyan)}
+.btn:active:not(:disabled){transform:translateY(0)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:linear-gradient(135deg,#2563eb,#7c3aed);border-color:transparent}
+.btn.danger{background:linear-gradient(135deg,#e11d48,#f97316);border-color:transparent}
+.btn.sm{padding:3px 11px;font-size:12.5px;border-radius:8px}
+.switch{display:inline-flex;align-items:center;gap:10px;cursor:pointer;color:var(--muted);user-select:none}
+.switch input{position:absolute;opacity:0}
+.switch b{width:42px;height:24px;border-radius:99px;background:#2a3358;position:relative;transition:background .25s}
+.switch b:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .25s cubic-bezier(.3,1.5,.5,1)}
+.switch input:checked+b{background:var(--teal)}
+.switch input:checked+b:after{transform:translateX(18px)}
+.switch input:focus-visible+b{outline:2px solid var(--cyan);outline-offset:2px}
+/* layout */
+main{display:grid;grid-template-columns:minmax(340px,430px) 1fr;gap:20px;padding:24px 28px 40px;max-width:1500px;margin:0 auto}
+.col{display:grid;gap:20px;align-content:start;min-width:0}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;grid-column:1/-1}
+@media(max-width:1100px){main{grid-template-columns:1fr}.row3{grid-template-columns:1fr}}
+.card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;backdrop-filter:blur(10px);overflow:hidden;transition:transform .3s,border-color .3s,box-shadow .3s;animation:rise .6s both}
+.card:before{content:"";position:absolute;inset:0;background:radial-gradient(420px circle at var(--mx,50%) var(--my,-30%),color-mix(in srgb,var(--accent) 16%,transparent),transparent 60%);opacity:0;transition:opacity .3s;pointer-events:none}
+.card:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));box-shadow:0 18px 40px -22px var(--accent)}
+.card:hover:before{opacity:1}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+.card h2{margin:0 0 12px;font-size:12.5px;font-weight:600;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.card h2 em{margin-left:auto;font-style:normal;text-transform:none;letter-spacing:0;color:var(--dim);font-weight:400}
+/* radar */
+.radar{display:grid;place-items:center;padding:6px 0 2px}
+.radar svg{width:min(100%,360px);height:auto;overflow:visible}
+.ring{fill:none;stroke:var(--line);stroke-width:1}
+.sweep{transform-origin:180px 180px;animation:spin var(--speed) linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.gauge-bg{fill:none;stroke:rgba(255,255,255,.07);stroke-width:9}
+.gauge{fill:none;stroke:var(--accent);stroke-width:9;stroke-linecap:round;transform:rotate(-90deg);transform-origin:180px 180px;transition:stroke-dashoffset .8s cubic-bezier(.3,.9,.3,1),stroke .6s;filter:drop-shadow(0 0 6px var(--accent))}
+.score{font:700 54px var(--ui);fill:var(--text);text-anchor:middle}
+.level{font:600 13px var(--ui);fill:var(--accent);text-anchor:middle;letter-spacing:.14em;text-transform:uppercase}
+.blip{fill:var(--accent);animation:blip 3.2s ease-out forwards;transform-box:fill-box;transform-origin:center}
+.blip.bad{fill:var(--red)}
+@keyframes blip{0%{opacity:0;transform:scale(.2)}8%{opacity:1;transform:scale(1.6)}100%{opacity:0;transform:scale(1)}}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}
+.metrics div{text-align:center;padding:8px 4px;border-radius:12px;background:rgba(255,255,255,.03)}
+.metrics b{display:block;font:700 20px var(--ui);font-variant-numeric:tabular-nums}
+.metrics span{font-size:11.5px;color:var(--muted)}
+/* chart */
+canvas{width:100%;height:190px;display:block}
+/* signals */
+.sig{margin:9px 0}
+.sig div{display:flex;justify-content:space-between;font-size:13px}
+.sig span{color:var(--muted)}
+.bar{height:7px;border-radius:9px;background:rgba(255,255,255,.07);margin-top:5px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:9px;background:linear-gradient(90deg,var(--amber),var(--red));transition:width .9s cubic-bezier(.3,.9,.3,1)}
+.empty{color:var(--dim);padding:14px 4px;text-align:center}
+.empty b{display:block;color:var(--teal);font-size:26px;animation:float 3s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-4px)}}
+/* incident */
+.inc-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.badge{font:600 11.5px var(--ui);padding:2px 10px;border-radius:99px;text-transform:uppercase;letter-spacing:.06em}
+.b-critical{background:rgba(251,79,107,.18);color:var(--red)}.b-high{background:rgba(255,138,76,.18);color:#ff8a4c}.b-elevated{background:rgba(251,191,36,.16);color:var(--amber)}.b-normal,.b-ended{background:rgba(45,212,191,.14);color:var(--teal)}
+.actions{list-style:none;margin:8px 0;padding:0 0 0 14px;border-left:2px solid var(--line)}
+.actions li{position:relative;padding:3px 0 7px 14px;font-size:13px;animation:slide .45s both}
+.actions li:before{content:"";position:absolute;left:-21px;top:9px;width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+.actions time{display:block;font:11.5px var(--mono);color:var(--dim)}
+@keyframes slide{from{opacity:0;transform:translateX(-10px)}}
+.hist{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.hist button{border:1px solid var(--line);background:rgba(255,255,255,.03);border-radius:9px;padding:3px 10px;cursor:pointer;font-size:12.5px;transition:all .2s}
+.hist button:hover,.hist button.on{border-color:var(--cyan);background:rgba(56,189,248,.12)}
+.result{margin-top:8px;padding:9px 12px;border-radius:12px;background:rgba(45,212,191,.1);border:1px solid rgba(45,212,191,.35);font-size:13px}
+/* folders / feed */
+.folder{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.035);margin-bottom:8px;transition:background .2s,transform .2s}
+.folder:hover{background:rgba(255,255,255,.07);transform:translateX(3px)}
+.folder code{font:12px var(--mono);word-break:break-all;flex:1}
+.folder small{color:var(--muted);white-space:nowrap}
+.x{background:none;border:0;color:var(--dim);cursor:pointer;font-size:18px;line-height:1;transition:color .2s,transform .2s}
+.x:hover{color:var(--red);transform:rotate(90deg)}
+.add{display:flex;gap:8px;margin-top:10px}
+.add input{flex:1;min-width:0;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:10px;padding:7px 12px;transition:border-color .2s,box-shadow .2s}
+.add input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(56,189,248,.15);outline:none}
+.hint{font-size:12px;color:var(--dim);margin-top:8px}
+.feed{max-height:340px;overflow-y:auto;margin:0 -6px;padding:0 6px}
+.ev{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;padding:6px 8px;border-radius:10px;font-size:12.5px;animation:slide .4s both;transition:background .2s}
+.ev:hover{background:rgba(255,255,255,.06)}
+.ev.bad{background:rgba(251,79,107,.1);box-shadow:inset 3px 0 var(--red)}
+.ev .ic{font:700 13px var(--mono);text-align:center;color:var(--cyan)}
+.ev.bad .ic{color:var(--red)}
+.ev .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev .nm small{color:var(--dim);margin-left:6px}
+.ev .tags{display:flex;gap:4px;align-items:center}
+.tag{font:600 10.5px var(--mono);padding:1px 6px;border-radius:5px;background:rgba(251,79,107,.16);color:var(--red)}
+.ent{width:46px;height:5px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden}
+.ent i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--amber),var(--red))}
+.ban{grid-column:1/-1;padding:10px 16px;border-radius:12px;background:rgba(251,79,107,.14);border:1px solid var(--red);color:#ffd0d8}
+.toast{position:fixed;bottom:22px;right:22px;max-width:420px;padding:12px 16px;border-radius:14px;background:#161d36;border:1px solid var(--cyan);box-shadow:0 14px 40px rgba(0,0,0,.5);animation:rise .4s both;z-index:20}
+.toast.err{border-color:var(--red)}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="st-off">
+<div class="bg"><i></i><i></i></div>
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 48 48" fill="none"><path d="M24 4 7 10v12c0 11 7 19 17 22 10-3 17-11 17-22V10z" stroke="var(--accent)" stroke-width="2.4" stroke-linejoin="round"/><path d="m16 24 6 6 11-12" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="40" stroke-dashoffset="40"><animate attributeName="stroke-dashoffset" from="40" to="0" dur="1.2s" fill="freeze"/></path></svg>
+    <div>RansomGuard<small>Behaviour-based ransomware defence</small></div>
+  </div>
+  <span class="pill" id="pill"><i></i><span id="pillText">Connecting</span></span>
+  <span class="grow"></span>
+  <label class="switch" title="Automatically stop the process that is encrypting files when the threat is critical"><input type="checkbox" id="auto"><b></b>Auto-contain</label>
+  <button class="btn primary" id="toggle">Start monitoring</button>
+</header>
+<div id="banner"></div>
+<div id="firstrun" hidden><div class="ban" style="margin:14px 28px 0;background:rgba(56,189,248,.12);border-color:var(--cyan);color:#d6f0ff;display:flex;align-items:center;gap:14px;flex-wrap:wrap"><span><b>Step 1:</b> choose a folder to protect. Nothing is watched until you do.</span><span class="grow"></span><button class="btn sm primary" id="firstBrowse">Choose folder…</button></div></div>
+<main>
+  <div class="col">
+    <section class="card"><h2>Threat level <em id="upt"></em></h2>
+      <div class="radar"><svg viewBox="0 0 360 360" role="img" aria-label="Threat radar">
+        <defs><linearGradient id="sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--accent)" stop-opacity="0"/><stop offset="1" stop-color="var(--accent)" stop-opacity=".55"/></linearGradient></defs>
+        <g><circle class="ring" cx="180" cy="180" r="170"/><circle class="ring" cx="180" cy="180" r="128"/><circle class="ring" cx="180" cy="180" r="86"/>
+        <path class="ring" d="M180 10V350M10 180H350"/></g>
+        <g class="sweep"><path d="M180 180 L180 10 A170 170 0 0 1 300 60 Z" fill="url(#sw)" transform="rotate(-20 180 180)"/><path d="M180 180 L180 10" stroke="var(--accent)" stroke-width="2" opacity=".85"/></g>
+        <g id="blips"></g>
+        <circle class="gauge-bg" cx="180" cy="180" r="62"/><circle class="gauge" id="gauge" cx="180" cy="180" r="62" stroke-dasharray="389.6" stroke-dashoffset="389.6"/>
+        <text class="score" x="180" y="196" id="score">0</text><text class="level" x="180" y="224" id="level">OFF</text>
+      </svg></div>
+      <div class="metrics"><div><b id="mFiles">0</b><span>files watched</span></div><div><b id="mEvents">0</b><span>changes seen</span></div><div><b id="mVault">0</b><span>files backed up</span></div></div>
+    </section>
+    <section class="card"><h2>Why this score</h2><div id="signals"></div></section>
+  </div>
+  <div class="col">
+    <section class="card"><h2>File activity <em>changes per second, last 2 min</em></h2><canvas id="chart"></canvas></section>
+    <section class="card"><h2>Incident <em id="incMeta"></em></h2><div id="incident"></div></section>
+  </div>
+  <div class="row3">
+    <section class="card"><h2>Protected folders</h2><div id="folders"></div>
+      <div class="add"><input id="path" placeholder="C:\Users\you\Documents" aria-label="Folder to protect" spellcheck="false"><button class="btn sm" id="browseBtn" title="Choose a folder with the Windows folder dialog">Browse…</button><button class="btn sm primary" id="addBtn">Protect</button></div>
+      <div class="hint" id="folderHint">Decoy files are planted in each folder and every file is backed up so an attack can be undone.</div></section>
+    <section class="card" style="grid-column:span 2"><h2>Live file events <em id="feedMeta"></em></h2><div class="feed" id="feed"><div class="empty">Waiting for activity…</div></div></section>
+  </div>
+</main>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const S = { st: null, lastSeq: 0, sel: null, series: new Array(120).fill(0), shown: new Array(120).fill(0), down: false, actionsShown: {} };
+const LEVEL = { normal: "Secure", elevated: "Elevated", high: "High", critical: "Critical" };
+
+async function call(path, body) {
+  const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "ransomguard" }, body: JSON.stringify(body) };
+  let r; try { r = await fetch(path, opt); } catch { throw new Error("Cannot reach RansomGuard. Is the RansomGuard window still open?"); }
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || `Request failed (${r.status})`); return d;
+}
+function toast(msg, err) { const t = document.createElement("div"); t.className = "toast" + (err ? " err" : ""); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 6000); }
+function tween(el, to) { const from = +el.dataset.v || 0; el.dataset.v = to; const t0 = performance.now(); (function f(t) { const k = Math.min(1, (t - t0) / 600); el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))).toLocaleString(); if (k < 1) requestAnimationFrame(f); })(t0); }
+const base = (p) => p.split(/[\\/]/).pop(); const dir = (p) => p.slice(0, p.length - base(p).length - 1);
+
+/* spotlight on hover */
+document.addEventListener("pointermove", (e) => { const c = e.target.closest(".card"); if (c) { const r = c.getBoundingClientRect(); c.style.setProperty("--mx", e.clientX - r.left + "px"); c.style.setProperty("--my", e.clientY - r.top + "px"); } });
+
+/* radar blips */
+function blip(path, bad) {
+  let h = 0; for (const ch of path) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const ang = (h % 360) * Math.PI / 180, rad = 40 + (h >> 8) % 125;
+  const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  c.setAttribute("cx", 180 + Math.cos(ang) * rad); c.setAttribute("cy", 180 + Math.sin(ang) * rad); c.setAttribute("r", bad ? 6 : 4); c.setAttribute("class", "blip" + (bad ? " bad" : ""));
+  $("#blips").appendChild(c); setTimeout(() => c.remove(), 3300);
+  while ($("#blips").children.length > 40) $("#blips").firstChild.remove();
+}
+
+/* chart */
+const cv = $("#chart"), ctx = cv.getContext("2d"); let hoverI = -1;
+cv.addEventListener("pointermove", (e) => { const r = cv.getBoundingClientRect(); hoverI = Math.round((e.clientX - r.left) / r.width * 119); });
+cv.addEventListener("pointerleave", () => (hoverI = -1));
+function draw() {
+  const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  for (let i = 0; i < 120; i++) S.shown[i] += (S.series[i] - S.shown[i]) * 0.18;
+  const max = Math.max(10, ...S.shown) * 1.15, accent = getComputedStyle(document.body).getPropertyValue("--accent").trim() || "#2dd4bf";
+  ctx.strokeStyle = "rgba(130,150,220,.14)"; ctx.lineWidth = 1;
+  for (let g = 1; g < 4; g++) { const y = h - 18 - (h - 30) * g / 4; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+  const pt = (i) => [i / 119 * w, h - 18 - (S.shown[i] / max) * (h - 30)];
+  const grad = ctx.createLinearGradient(0, 0, 0, h); grad.addColorStop(0, accent + "66"); grad.addColorStop(1, accent + "00");
+  ctx.beginPath(); ctx.moveTo(0, h - 18); for (let i = 0; i < 120; i++) { const [x, y] = pt(i); ctx.lineTo(x, y); } ctx.lineTo(w, h - 18); ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
+  ctx.beginPath(); for (let i = 0; i < 120; i++) { const [x, y] = pt(i); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+  ctx.strokeStyle = accent; ctx.lineWidth = 2.2; ctx.shadowColor = accent; ctx.shadowBlur = 12; ctx.stroke(); ctx.shadowBlur = 0;
+  ctx.fillStyle = "#5b6488"; ctx.font = "11px Segoe UI, sans-serif"; ctx.fillText("2 min ago", 4, h - 3); ctx.textAlign = "right"; ctx.fillText("now", w - 4, h - 3); ctx.fillText(Math.round(max) + "/s", w - 4, 12); ctx.textAlign = "left";
+  if (hoverI >= 0 && hoverI < 120) { const [x, y] = pt(hoverI); ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill(); ctx.fillStyle = "#e8ecff"; ctx.fillText(`${S.series[hoverI]} changes, ${119 - hoverI}s ago`, Math.min(x + 8, w - 130), Math.max(y - 8, 24)); }
+  requestAnimationFrame(draw);
+}
+
+/* render */
+function render(st) {
+  S.st = st; S.series = st.series;
+  const cls = !st.running ? "st-off" : "st-" + st.level; document.body.className = cls;
+  $("#pillText").textContent = !st.running ? "Monitoring off" : st.active ? (st.active.contained ? "Threat contained" : "Under attack") : st.level === "normal" ? "Protected" : LEVEL[st.level];
+  $("#toggle").textContent = st.running ? "Stop monitoring" : "Start monitoring"; $("#toggle").classList.toggle("danger", st.running);
+  $("#auto").checked = st.settings.auto_respond;
+  const dash = 389.6 * (1 - st.score / 100); $("#gauge").style.strokeDashoffset = dash;
+  $("#score").textContent = st.running ? st.score : "–"; $("#level").textContent = !st.running ? "OFF" : LEVEL[st.level].toUpperCase();
+  tween($("#mFiles"), st.stats.files); tween($("#mEvents"), st.stats.total_events); tween($("#mVault"), st.vault.files);
+  $("#upt").textContent = st.running ? `scan ${st.stats.cycle_ms} ms` : "";
+  $("#firstrun").hidden = st.folders.length > 0; renderSignals(st); renderIncident(st); renderFolders(st); renderFeed(st);
+  $("#banner").innerHTML = st.stats.last_error ? `<div class="ban" style="margin:14px 28px 0">Monitor error: ${esc(st.stats.last_error)}</div>`
+    : st.stats.truncated ? `<div class="ban" style="margin:14px 28px 0">The protected folders hold more than 50,000 files, so some are not being watched. Protect a smaller folder (for example Documents) instead.</div>` : "";
+}
+function renderSignals(st) {
+  const el = $("#signals");
+  if (!st.running) { el.innerHTML = '<div class="empty">Start monitoring to see live analysis.</div>'; return; }
+  if (!st.signals.length) { el.innerHTML = '<div class="empty"><b>✓</b>No suspicious behaviour in the last ' + st.settings.window_s + " seconds.</div>"; return; }
+  const cur = new Map([...el.querySelectorAll(".sig")].map((n) => [n.dataset.id, n]));
+  el.querySelector(".empty")?.remove();
+  st.signals.forEach((s) => {
+    let n = cur.get(s.id); if (!n) { n = document.createElement("div"); n.className = "sig"; n.dataset.id = s.id; n.innerHTML = '<div><b></b><span></span></div><div class="bar"><i></i></div>'; el.appendChild(n); requestAnimationFrame(() => 0); }
+    n.querySelector("b").textContent = s.label; n.querySelector("span").textContent = `${s.count} × · +${s.points}`; setTimeout(() => (n.querySelector("i").style.width = Math.min(100, s.points / 60 * 100) + "%"), 30); cur.delete(s.id);
+  });
+  cur.forEach((n) => n.remove());
+}
+function renderIncident(st) {
+  const list = st.incidents; const sel = list.find((i) => i.id === S.sel) || st.active || list[0];
+  if (st.active && !S.sel) S.sel = null;
+  const el = $("#incident");
+  if (!sel) { el.innerHTML = '<div class="empty"><b>🛡</b>No incidents. RansomGuard is watching and will act the moment files start being encrypted.</div>'; $("#incMeta").textContent = ""; return; }
+  $("#incMeta").textContent = `#${sel.id} · started ${new Date(sel.started_at).toLocaleTimeString()}`;
+  const lvl = sel.status === "ended" ? "ended" : sel.level;
+  const key = sel.id + ":" + sel.actions.length + ":" + sel.status + ":" + sel.contained + ":" + sel.containing + ":" + JSON.stringify(sel.restored) + ":" + sel.peak;
+  if (el.dataset.key !== key) {
+    el.dataset.key = key;
+    const susp = sel.suspects?.[0];
+    el.innerHTML = `<div class="inc-head"><span class="badge b-${lvl}">${sel.status === "ended" ? "ended" : sel.level}</span><b>Peak threat ${sel.peak}/100</b><span class="grow"></span>
+      ${sel.status === "active" && !sel.contained ? `<button class="btn sm danger" id="contain" ${sel.containing ? "disabled" : ""}>${sel.containing ? "Locating process…" : "Contain now"}</button>` : ""}
+      <button class="btn sm primary" id="restore" ${sel.restore_count ? "" : "disabled"}>Restore ${sel.restore_count || 0} file(s)</button></div>
+      ${susp ? `<div class="hint" style="margin:0 0 6px">Suspect: <b>${esc(susp.name)}</b> (PID ${susp.pid}) wrote ${Math.round(susp.bytes / 1024)} KB in 1 s</div>` : ""}
+      <ul class="actions">${sel.actions.map((a, i) => `<li style="animation-delay:${i * 60}ms"><time>${new Date(a.t).toLocaleTimeString()}</time>${esc(a.text)}</li>`).join("")}</ul>
+      ${sel.restored ? `<div class="result">✓ Restored <b>${sel.restored.restored}</b> file(s) from the vault · quarantined <b>${sel.restored.quarantined}</b> encrypted file(s)${sel.restored.no_backup ? ` · <b>${sel.restored.no_backup}</b> had no clean backup` : ""}</div>` : ""}
+      <div class="hist">${list.map((i) => `<button data-sel="${i.id}" class="${i.id === sel.id ? "on" : ""}">#${i.id} · ${i.peak}</button>`).join("")}</div>`;
+    const c = $("#contain"); if (c) c.onclick = () => act(() => call("/api/contain", { id: sel.id }), "Containment started");
+    $("#restore").onclick = () => act(() => call("/api/restore", { id: sel.id }), null);
+  }
+}
+function renderFolders(st) {
+  $("#folders").innerHTML = st.folders.length ? st.folders.map((f) => `<div class="folder"><code>${esc(f.path)}</code><small>${f.ready ? f.files + " files" : "indexing…"}</small><button class="x" data-rm="${esc(f.path)}" title="Stop protecting" aria-label="Stop protecting ${esc(f.path)}">×</button></div>`).join("") : '<div class="empty">No folders yet. Add one below.</div>';
+  $("#folderHint").textContent = st.folders.length ? `${st.canaries} decoy file(s) planted · ${(st.vault.bytes / 1048576).toFixed(1)} MB in the backup vault.` : "Decoy files are planted in each folder and every file is backed up so an attack can be undone.";
+}
+function renderFeed(st) {
+  const el = $("#feed"); const fresh = st.feed.filter((e) => e.id > S.lastSeq).reverse();
+  if (st.feed.length && el.querySelector(".empty")) el.innerHTML = "";
+  fresh.forEach((e) => {
+    const bad = e.flags.length > 0 || e.canary; const row = document.createElement("div"); row.className = "ev" + (bad ? " bad" : "");
+    const ic = { created: "+", modified: "~", deleted: "−", renamed: "→" }[e.kind];
+    row.innerHTML = `<span class="ic">${ic}</span><span class="nm" title="${esc(e.path)}">${esc(base(e.path))}<small>${esc(dir(e.path))}</small></span>
+      <span class="tags">${e.canary ? '<span class="tag">DECOY</span>' : ""}${e.flags.filter((f) => f !== "canary").slice(0, 2).map((f) => `<span class="tag">${f.replace("_", " ")}</span>`).join("")}${e.entropy_new != null ? `<span class="ent" title="entropy ${e.entropy_new}/8"><i style="width:${e.entropy_new / 8 * 100}%"></i></span>` : ""}</span>`;
+    el.prepend(row); blip(e.path, bad);
+  });
+  while (el.children.length > 60) el.lastChild.remove();
+  if (st.feed.length) S.lastSeq = Math.max(S.lastSeq, st.feed[0].id);
+  $("#feedMeta").textContent = `${st.stats.total_events.toLocaleString()} events · bar = randomness (entropy)`;
+}
+async function act(fn, msg) { try { const r = await fn(); if (msg) toast(msg); else if (r && r.restored !== undefined) toast(`Restored ${r.restored} file(s), quarantined ${r.quarantined}.`); poll(); } catch (e) { toast(e.message, true); } }
+
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.id === "firstBrowse") { act(async () => { const r = await call("/api/pick-folder", {}); if (r.path) { await call("/api/folders", { path: r.path }); toast("Protecting " + r.path); } }); }
+  else if (t.id === "toggle" && !S.st.running && !S.st.folders.length) { toast("Choose a folder to protect first (Step 1 at the top).", true); $("#path").scrollIntoView({ behavior: "smooth", block: "center" }); $("#path").focus(); }
+  else if (t.id === "toggle") act(() => call("/api/monitor", { running: !S.st.running }));
+  else if (t.id === "browseBtn") { t.disabled = true; act(async () => { try { const r = await call("/api/pick-folder", {}); if (r.path) $("#path").value = r.path; } finally { t.disabled = false; } }); }
+  else if (t.id === "addBtn") { const v = $("#path").value; act(async () => { await call("/api/folders", { path: v }); $("#path").value = ""; }); }
+  else if (t.dataset.rm) { if (confirm("Stop protecting this folder?\nDecoy files will be removed.")) act(() => call("/api/folders/remove", { path: t.dataset.rm })); }
+  else if (t.dataset.sel) { S.sel = +t.dataset.sel; $("#incident").dataset.key = ""; render(S.st); }
+});
+$("#path").addEventListener("keydown", (e) => e.key === "Enter" && $("#addBtn").click());
+$("#auto").addEventListener("change", (e) => act(() => call("/api/settings", { auto_respond: e.target.checked }), e.target.checked ? "Auto-contain ON: a critical threat will stop the encrypting process." : "Auto-contain OFF: you decide when to stop a process."));
+
+async function poll() {
+  try { const st = await call("/api/state"); if (S.down) { S.down = false; toast("Reconnected."); } render(st); }
+  catch (e) { if (!S.down) { S.down = true; $("#pillText").textContent = "Disconnected"; $("#banner").innerHTML = `<div class="ban" style="margin:14px 28px 0">${esc(e.message)}</div>`; document.body.className = "st-off"; } }
+}
+poll(); setInterval(poll, 700); requestAnimationFrame(draw);
+</script>
+</body>
+</html>
